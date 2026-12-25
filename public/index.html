@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voce clonata</title>
+<style>
+  :root {
+    --bg: #f6f6f4; --card: #ffffff; --text: #1d1d1b; --muted: #6b6b66; --line: #dcdcd6;
+    --accent: #1f6feb; --accent-text: #ffffff; --danger: #c62828; --ok: #2e7d32;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #161616; --card: #202020; --text: #ececea; --muted: #9a9a94; --line: #34342f;
+      --accent: #4c8dff; --accent-text: #0b0b0b; --danger: #ef6a6a; --ok: #6bcf7a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, "Segoe UI", sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 1.5rem; margin: 0 0 16px; }
+  h2 { font-size: 1.1rem; margin: 0 0 8px; }
+  h3 { font-size: 0.95rem; margin: 20px 0 8px; color: var(--muted); font-weight: 600; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; margin-bottom: 18px; }
+  .hint { color: var(--muted); font-size: 0.9rem; margin: 0 0 12px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+  input[type=text], select, textarea {
+    font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line);
+    border-radius: 8px; padding: 8px 10px;
+  }
+  input[type=text] { flex: 1 1 200px; min-width: 0; }
+  textarea { width: 100%; resize: vertical; min-height: 150px; }
+  button {
+    font: inherit; cursor: pointer; color: var(--text); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px;
+  }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600; }
+  button.rec.on { background: var(--danger); color: #fff; border-color: var(--danger); }
+  button.danger { color: var(--danger); }
+  .meter { flex: 1 1 120px; height: 8px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; min-width: 80px; }
+  .meter i { display: block; height: 100%; width: 0; background: var(--ok); transition: width 0.06s linear; }
+  #timer { font-variant-numeric: tabular-nums; color: var(--muted); min-width: 3.2em; }
+  #pending { border: 1px dashed var(--line); border-radius: 10px; padding: 10px; margin-top: 10px; }
+  #pending audio, #list audio { width: 100%; max-width: 320px; height: 36px; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  #list li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+  #list li:first-child { border-top: 0; }
+  #list .nm { font-weight: 600; min-width: 90px; }
+  #list .meta { color: var(--muted); font-size: 0.85rem; }
+  #list .grow { flex: 1; }
+  #status { margin-top: 10px; min-height: 1.5em; color: var(--muted); font-size: 0.92rem; }
+  #status.err { color: var(--danger); }
+  label.file { color: var(--muted); font-size: 0.9rem; }
+  details { margin-top: 10px; color: var(--muted); font-size: 0.88rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Voce clonata</h1>
+
+  <section class="card">
+    <h2>1 · Registra o carica un campione di voce</h2>
+    <p class="hint">Leggi ad alta voce per 10–20 secondi, in un ambiente silenzioso, con il microfono vicino e una dizione naturale. Il campione viene convertito in WAV 24 kHz mono (max 30 s) e salvato nella cartella ./voce/.</p>
+    <details open>
+      <summary>Testo di esempio da leggere</summary>
+      <p>“Questa è la mia voce. Oggi è una bella giornata e ho deciso di registrare un breve campione, parlando con calma e scandendo bene le parole, per far imparare il mio timbro al computer.”</p>
+    </details>
+
+    <div class="row">
+      <input type="text" id="name" placeholder="nome della voce (es. mauro)" maxlength="40" autocomplete="off">
+      <button id="recBtn" class="rec">● Registra</button>
+      <span id="timer">0:00</span>
+      <div class="meter" title="Livello del microfono"><i id="level"></i></div>
+    </div>
+    <div class="row">
+      <label class="file">oppure carica un file audio:
+        <input type="file" id="file" accept="audio/*">
+      </label>
+    </div>
+
+    <div id="pending" hidden>
+      <div class="row"><audio id="pendingAudio" controls></audio></div>
+      <div class="row">
+        <input type="text" id="transcript" placeholder="Trascrizione esatta del campione (facoltativa, solo per Qwen3-TTS)" autocomplete="off">
+      </div>
+      <div class="row">
+        <button id="saveBtn" class="primary">Salva in ./voce/</button>
+        <button id="discardBtn">Scarta</button>
+      </div>
+    </div>
+
+    <h3>Voci salvate</h3>
+    <ul id="list"></ul>
+  </section>
+
+  <section class="card">
+    <h2>2 · Scrivi il testo da leggere</h2>
+    <div class="row">
+      <label for="voiceSel">Voce:</label>
+      <select id="voiceSel"></select>
+    </div>
+    <textarea id="text" placeholder="Scrivi qui il testo… (Ctrl+Invio per leggere)"></textarea>
+    <div class="row">
+      <button id="speakBtn" class="primary" disabled>▶ Leggi</button>
+      <button id="stopBtn" disabled>■ Stop</button>
+      <button id="dlBtn" disabled>⬇ Scarica WAV</button>
+    </div>
+    <div id="status"></div>
+  </section>
+</main>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const NAME_RE = /^[A-Za-z0-9_-]{1,40}$/;
+const RATE = 24000;
+const MAX_REC_SEC = 30;
+
+function setStatus(msg, err) {
+  const s = $("status");
+  s.textContent = msg || "";
+  s.className = err ? "err" : "";
+}
+const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  if (!r.ok) {
+    let msg = r.statusText;
+    try { msg = (await r.json()).error || msg; } catch (e) { /* risposta non JSON */ }
+    throw new Error(msg);
+  }
+  return r;
+}
+
+/* ───────────── WAV ───────────── */
+function writeWavHeader(dv, dataLen, rate, ch, bits) {
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, "RIFF"); dv.setUint32(4, 36 + dataLen, true); w(8, "WAVE");
+  w(12, "fmt "); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true);
+  dv.setUint16(22, ch, true); dv.setUint32(24, rate, true);
+  dv.setUint32(28, rate * ch * bits / 8, true); dv.setUint16(32, ch * bits / 8, true); dv.setUint16(34, bits, true);
+  w(36, "data"); dv.setUint32(40, dataLen, true);
+}
+
+function encodeWav(samples, rate, gain) {
+  const buf = new ArrayBuffer(44 + samples.length * 2);
+  const dv = new DataView(buf);
+  writeWavHeader(dv, samples.length * 2, rate, 1, 16);
+  for (let i = 0; i < samples.length; i++) {
+    const v = Math.max(-1, Math.min(1, samples[i] * gain));
+    dv.setInt16(44 + i * 2, v < 0 ? v * 0x8000 : v * 0x7fff, true);
+  }
+  return new Blob([buf], { type: "audio/wav" });
+}
+
+// Qualsiasi audio (webm/ogg/mp3/wav…) -> WAV 24 kHz mono 16 bit, max 30 s, normalizzato.
+async function toWav24k(blob) {
+  const raw = await blob.arrayBuffer();
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  let audio;
+  try { audio = await ctx.decodeAudioData(raw); } finally { ctx.close(); }
+  const sec = Math.min(audio.duration, MAX_REC_SEC);
+  const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(sec * RATE)), RATE);
+  const src = off.createBufferSource();
+  src.buffer = audio;
+  src.connect(off.destination);
+  src.start();
+  const data = (await off.startRendering()).getChannelData(0);
+  let peak = 0;
+  for (let i = 0; i < data.length; i++) peak = Math.max(peak, Math.abs(data[i]));
+  const gain = peak > 0 ? Math.min(0.9 / peak, 8) : 1;
+  return { blob: encodeWav(data, RATE, gain), seconds: data.length / RATE, peak };
+}
+
+function parseWavAB(ab) {
+  const dv = new DataView(ab);
+  const id4 = (o) => String.fromCharCode(dv.getUint8(o), dv.getUint8(o + 1), dv.getUint8(o + 2), dv.getUint8(o + 3));
+  let pos = 12, fmt = null;
+  while (pos + 8 <= ab.byteLength) {
+    const id = id4(pos);
+    let size = dv.getUint32(pos + 4, true);
+    const body = pos + 8;
+    if (id === "fmt ") fmt = { ch: dv.getUint16(body + 2, true), rate: dv.getUint32(body + 4, true), bits: dv.getUint16(body + 14, true) };
+    else if (id === "data") {
+      if (!fmt) break;
+      if (size === 0 || size > ab.byteLength - body) size = ab.byteLength - body;
+      return { fmt, data: new Uint8Array(ab, body, size) };
+    }
+    pos = body + size + (size & 1);
+  }
+  throw new Error("WAV non valido");
+}
+
+/* ───────────── voci salvate ───────────── */
+async function loadVoices(select) {
+  const list = await (await api("/api/voices")).json();
+  const ul = $("list");
+  ul.textContent = "";
+  if (!list.length) {
+    const li = document.createElement("li");
+    li.className = "meta";
+    li.textContent = "Nessuna voce salvata.";
+    ul.appendChild(li);
+  }
+  for (const v of list) {
+    const li = document.createElement("li");
+    const nm = document.createElement("span");
+    nm.className = "nm"; nm.textContent = v.name;
+    const meta = document.createElement("span");
+    meta.className = "meta"; meta.textContent = `${v.seconds.toFixed(1)} s`;
+    const audio = document.createElement("audio");
+    audio.controls = true; audio.preload = "none";
+    audio.src = `/voce/${encodeURIComponent(v.name)}.wav?v=${Math.round(v.mtime)}`;
+    const grow = document.createElement("span");
+    grow.className = "grow";
+    const del = document.createElement("button");
+    del.className = "danger"; del.textContent = "Elimina";
+    del.onclick = async () => {
+      if (!confirm(`Eliminare la voce "${v.name}"?`)) return;
+      try { await api(`/api/voices/${encodeURIComponent(v.name)}`, { method: "DELETE" }); await loadVoices(); }
+      catch (e) { setStatus(e.message, true); }
+    };
+    li.append(nm, meta, audio, grow, del);
+    ul.appendChild(li);
+  }
+
+  const sel = $("voiceSel");
+  const prev = select || sel.value || localStorage.getItem("voice");
+  sel.textContent = "";
+  for (const v of list) {
+    const o = document.createElement("option");
+    o.value = v.name; o.textContent = v.name;
+    sel.appendChild(o);
+  }
+  if (list.some((v) => v.name === prev)) sel.value = prev;
+  $("speakBtn").disabled = !list.length || running;
+}
+
+/* ───────────── registrazione ───────────── */
+let rec = null, recStream = null, recChunks = [], recTimer = null, recStart = 0, meterCtx = null, meterRaf = 0;
+let pendingBlob = null;
+
+function setPending(blob, seconds) {
+  pendingBlob = blob;
+  const a = $("pendingAudio");
+  if (a.src) URL.revokeObjectURL(a.src);
+  a.src = URL.createObjectURL(blob);
+  $("pending").hidden = false;
+  setStatus(`Campione pronto (${seconds.toFixed(1)} s). Ascoltalo e salvalo.`);
+}
+
+function clearPending() {
+  pendingBlob = null;
+  $("pending").hidden = true;
+  $("transcript").value = "";
+  const a = $("pendingAudio");
+  if (a.src) { URL.revokeObjectURL(a.src); a.removeAttribute("src"); }
+}
+
+function stopMeter() {
+  cancelAnimationFrame(meterRaf);
+  if (meterCtx) { meterCtx.close(); meterCtx = null; }
+  $("level").style.width = "0";
+}
+
+async function startRec() {
+  try {
+    recStream = await navigator.mediaDevices.getUserMedia({
+      audio: { channelCount: 1, echoCancellation: false, noiseSuppression: true, autoGainControl: false }
+    });
+  } catch (e) {
+    setStatus(`Microfono non disponibile: ${e.message}`, true);
+    return;
+  }
+  clearPending();
+  recChunks = [];
+  rec = new MediaRecorder(recStream);
+  rec.ondataavailable = (e) => { if (e.data && e.data.size) recChunks.push(e.data); };
+  rec.onstop = async () => {
+    recStream.getTracks().forEach((t) => t.stop());
+    clearInterval(recTimer);
+    stopMeter();
+    $("recBtn").textContent = "● Registra";
+    $("recBtn").classList.remove("on");
+    if (!recChunks.length) { setStatus("Nessun audio registrato.", true); return; }
+    try {
+      const r = await toWav24k(new Blob(recChunks, { type: rec.mimeType }));
+      if (r.peak < 0.01) { setStatus("Il campione è quasi muto: controlla il microfono.", true); return; }
+      setPending(r.blob, r.seconds);
+    } catch (e) { setStatus(`Conversione fallita: ${e.message}`, true); }
+  };
+  rec.start();
+  recStart = Date.now();
+  $("recBtn").textContent = "■ Stop";
+  $("recBtn").classList.add("on");
+  setStatus("Registrazione in corso…");
+  recTimer = setInterval(() => {
+    const s = (Date.now() - recStart) / 1000;
+    $("timer").textContent = fmtTime(s);
+    if (s >= MAX_REC_SEC) rec.stop();
+  }, 200);
+
+  // indicatore di livello
+  meterCtx = new (window.AudioContext || window.webkitAudioContext)();
+  const an = meterCtx.createAnalyser();
+  an.fftSize = 512;
+  meterCtx.createMediaStreamSource(recStream).connect(an);
+  const buf = new Uint8Array(an.fftSize);
+  const tick = () => {
+    an.getByteTimeDomainData(buf);
+    let max = 0;
+    for (let i = 0; i < buf.length; i++) max = Math.max(max, Math.abs(buf[i] - 128));
+    $("level").style.width = `${Math.min(100, (max / 128) * 140)}%`;
+    meterRaf = requestAnimationFrame(tick);
+  };
+  tick();
+}
+
+$("recBtn").onclick = () => {
+  if (rec && rec.state === "recording") rec.stop();
+  else startRec();
+};
+
+$("file").onchange = async (e) => {
+  const f = e.target.files[0];
+  e.target.value = "";
+  if (!f) return;
+  try {
+    setStatus("Conversione del file…");
+    const r = await toWav24k(f);
+    setPending(r.blob, r.seconds);
+    if (!$("name").value) $("name").value = f.name.replace(/\.[^.]+$/, "").replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 40);
+  } catch (err) { setStatus(`File audio non leggibile: ${err.message}`, true); }
+};
+
+$("discardBtn").onclick = () => { clearPending(); setStatus(""); };
+
+$("saveBtn").onclick = async () => {
+  const name = $("name").value.trim();
+  if (!NAME_RE.test(name)) { setStatus("Nome non valido: usa lettere, numeri, - e _ (max 40).", true); return; }
+  if (!pendingBlob) return;
+  try {
+    const q = $("transcript").value.trim();
+    const r = await api(`/api/voices/${encodeURIComponent(name)}${q ? `?text=${encodeURIComponent(q)}` : ""}`, {
+      method: "POST", headers: { "Content-Type": "audio/wav" }, body: pendingBlob
+    });
+    const info = await r.json();
+    clearPending();
+    setStatus(`Voce "${name}" ${info.overwritten ? "aggiornata" : "salvata"} in ./voce/ (${info.seconds.toFixed(1)} s).`);
+    await loadVoices(name);
+  } catch (e) { setStatus(e.message, true); }
+};
+
+/* ───────────── testo -> blocchi ───────────── */
+function splitLong(s, max) {
+  const out = [];
+  while (s.length > max) {
+    const win = s.slice(0, max);
+    let cut = Math.max(win.lastIndexOf(", "), win.lastIndexOf("; "), win.lastIndexOf(": "));
+    if (cut < max * 0.4) cut = win.lastIndexOf(" ");
+    else cut += 1;
+    if (cut <= 0) cut = max;
+    out.push(s.slice(0, cut).trim());
+    s = s.slice(cut).trim();
+  }
+  if (s) out.push(s);
+  return out;
+}
+
+function splitText(text, min = 40, max = 220) {
+  const sentences = text.replace(/\r/g, "").split(/(?<=[.!?…])\s+|\n+/).map((s) => s.trim()).filter(Boolean);
+  const out = [];
+  let cur = "";
+  const flush = () => { if (cur) { out.push(...splitLong(cur, max)); cur = ""; } };
+  for (const s of sentences) {
+    cur = cur ? `${cur} ${s}` : s;
+    if (cur.length >= min) flush();
+  }
+  flush();
+  return out;
+}
+
+/* ───────────── lettura ───────────── */
+let running = false, runId = 0, ctl = null, playCtx = null, sources = [], parts = [];
+
+function resetButtons() {
+  running = false;
+  $("speakBtn").disabled = !$("voiceSel").options.length;
+  $("stopBtn").disabled = true;
+  $("dlBtn").disabled = parts.length === 0;
+}
+
+function stopPlayback() {
+  runId++;
+  if (ctl) ctl.abort();
+  for (const s of sources) { try { s.stop(); } catch (e) { /* già fermo */ } }
+  sources = [];
+  if (playCtx) { playCtx.close().catch(() => {}); playCtx = null; }
+  resetButtons();
+}
+
+async function speak() {
+  const text = $("text").value.trim();
+  const voice = $("voiceSel").value;
+  if (!voice) { setStatus("Salva prima una voce.", true); return; }
+  if (!text) { setStatus("Scrivi del testo.", true); return; }
+  try { localStorage.setItem("voice", voice); localStorage.setItem("text", text); } catch (e) { /* storage non disponibile */ }
+
+  stopPlayback();
+  const id = ++runId;
+  ctl = new AbortController();
+  playCtx = new (window.AudioContext || window.webkitAudioContext)();
+  await playCtx.resume();
+  parts = [];
+  running = true;
+  $("speakBtn").disabled = true;
+  $("stopBtn").disabled = false;
+  $("dlBtn").disabled = true;
+
+  const chunks = splitText(text);
+  let nextStart = 0, lastSrc = null;
+  try {
+    for (let i = 0; i < chunks.length; i++) {
+      if (id !== runId) return;
+      setStatus(`Sintesi ${i + 1}/${chunks.length}…`);
+      const t0 = performance.now();
+      const r = await api("/api/tts", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ voice, text: chunks[i] }), signal: ctl.signal
+      });
+      const ab = await r.arrayBuffer();
+      parts.push(ab.slice(0));
+      const buf = await playCtx.decodeAudioData(ab);
+      if (id !== runId) return;
+      const src = playCtx.createBufferSource();
+      src.buffer = buf;
+      src.connect(playCtx.destination);
+      const startAt = Math.max(playCtx.currentTime + 0.05, nextStart);
+      src.start(startAt);
+      nextStart = startAt + buf.duration;
+      sources.push(src);
+      lastSrc = src;
+      const synth = (performance.now() - t0) / 1000;
+      setStatus(`Blocco ${i + 1}/${chunks.length}: ${buf.duration.toFixed(1)} s di audio in ${synth.toFixed(1)} s (${(synth / buf.duration).toFixed(2)}x il tempo reale)`);
+    }
+    if (lastSrc) await new Promise((res) => { lastSrc.onended = res; });
+    if (id === runId) setStatus("Fatto.");
+  } catch (e) {
+    if (e.name !== "AbortError" && id === runId) setStatus(e.message, true);
+  } finally {
+    if (id === runId) resetButtons();
+  }
+}
+
+$("speakBtn").onclick = speak;
+$("stopBtn").onclick = () => { stopPlayback(); setStatus("Interrotto."); };
+$("text").addEventListener("keydown", (e) => { if (e.ctrlKey && e.key === "Enter") speak(); });
+
+$("dlBtn").onclick = () => {
+  if (!parts.length) return;
+  const items = parts.map(parseWavAB);
+  const total = items.reduce((n, x) => n + x.data.length, 0);
+  const f = items[0].fmt;
+  const out = new Uint8Array(44 + total);
+  writeWavHeader(new DataView(out.buffer), total, f.rate, f.ch, f.bits);
+  let o = 44;
+  for (const x of items) { out.set(x.data, o); o += x.data.length; }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([out], { type: "audio/wav" }));
+  a.download = `${$("voiceSel").value || "voce"}-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.wav`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
+
+/* ───────────── avvio ───────────── */
+try { $("text").value = localStorage.getItem("text") || ""; } catch (e) { /* storage non disponibile */ }
+loadVoices().catch((e) => setStatus(`Server non raggiungibile: ${e.message}`, true));
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "backend": "cli",
+  "ttsBin": "C:\\llama-cpp\\llama-tts.exe",
+  "ffplayBin": "C:\\ffmpeg\\bin\\ffplay.exe",
+  "hfRepo": "ggml-org/Qwen3-TTS-12Hz-1.7B-Base-GGUF",
+  "modelsDir": "C:\\llama-cpp\\models",
+  "lang": "it",
+  "speakerFile": "C:\\llama-cpp\\test.wav",
+  "seed": 42,
+  "threads": 2,
+  "minChars": 120,
+  "maxChars": 300
+}

@@ -1,0 +1,15 @@
+{
+  "backend": "cli",
+  "ttsBin": "llama-tts",
+  "ffplayBin": "ffplay",
+  "model": "/percorso/ai/modelli/pocket-tts-italian.gguf",
+  "mmproj": "/percorso/ai/modelli/mmproj-pocket-tts-italian.gguf",
+  "hfRepo": null,
+  "lang": null,
+  "voice": null,
+  "speakerFile": "/percorso/alla/voce.wav",
+  "seed": 42,
+  "threads": 2,
+  "minChars": 40,
+  "maxChars": 220
+}

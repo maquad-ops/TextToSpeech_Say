@@ -1,0 +1,15 @@
+{
+  "backend": "cli",
+  "ttsBin": "C:\\llama-cpp\\llama-tts.exe",
+  "ffplayBin": "C:\\ffmpeg\\bin\\ffplay.exe",
+  "model": "C:\\llama-cpp\\models\\pocket-tts-italian.gguf",
+  "mmproj": "C:\\llama-cpp\\models\\mmproj-pocket-tts-italian.gguf",
+  "hfRepo": null,
+  "lang": null,
+  "voice": null,
+  "speakerFile": "C:\\llama-cpp\\test.wav",
+  "seed": 42,
+  "threads": 2,
+  "minChars": 40,
+  "maxChars": 220
+}
